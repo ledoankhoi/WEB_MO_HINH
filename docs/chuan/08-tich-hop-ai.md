@@ -25,7 +25,7 @@ Trạng thái: mô hình `robotrec-vit-b16-clip-dff6fdbb-s44` đang bật từ 1
 | YC-AI-02 | Mô hình chạy trong trình duyệt (ONNX Runtime Web, Web Worker, WASM). **Ảnh không gửi lên máy chủ**, chỉ gửi xác suất của 195 lớp | Có |
 | YC-AI-03 | Tiền xử lý trong trình duyệt cho đúng từng điểm ảnh như lúc huấn luyện (Pillow, torchvision) | Có, trùng từng byte trên 7 ca mẫu |
 | YC-AI-04 | `POST /api/nhan-dien` nhận xác suất, trả `{ model, ranking, products }`. Giới hạn 30 lượt/phút/IP, thân tối đa 32 KB | Có |
-| YC-AI-05 | Luật trả lời theo cấp (lớp, nhân vật, franchise, "chưa nhận ra") theo ngưỡng chọn trên tập val | Có ở máy chủ, chỉ để ghi nhật ký. Giao diện tạm thời chỉ hiện bảng 5 robot (quyết định 15/11/2026) |
+| YC-AI-05 | Luật trả lời theo cấp (lớp, nhân vật, franchise, "chưa nhận ra") theo ngưỡng chọn trên tập val | Có ở máy chủ (ghi nhật ký) và trình duyệt. Giao diện hiện bảng 5 robot (quyết định 15/11/2026); khi kết luận "chưa nhận ra" thì báo rõ và làm nhạt bảng (03/12/2026) |
 | YC-AI-06 | Quản trị `/admin/nhan-dien`: nhập `robots.json`, gói mô hình (model card), bật một mô hình, ghép robot với sản phẩm | Có |
 | YC-AI-07 | Nhật ký lượt nhận dạng chỉ ghi mô hình, robot hạng 1, xác suất, cấp trả lời, thời gian chạy; không lưu ảnh, không lưu người dùng | Có (`recognition_logs`) |
 | YC-AI-08 | Đổi mô hình không làm hỏng trang: mỗi lượt gửi kèm mã mô hình; máy chủ từ chối khi mã không khớp mô hình đang bật | Có |
@@ -79,6 +79,7 @@ Phân tích 100 ảnh đoán sai (B08c, AI chấm): 44% do nhãn của tập tes
 - Luật: trả lời ở cấp sâu nhất có xác suất ≥ ngưỡng của cấp đó (t₁ lớp, t₂ nhân vật, t₃ franchise); không cấp nào đạt thì "chưa nhận ra". Ngưỡng chọn trên val sao cho tỉ lệ nhận nhầm robot lạ và ảnh âm ≤ α = 5%. Mô hình đang bật: (0,96; 0,96; 0,88).
 - Viết một lần trong `src/lib/recognition.ts`, khớp mã Python của B8 trên 48 ca mẫu (`test/fixtures/recognition-golden.json`).
 - Từ 15/11/2026 giao diện không hiện cấp trả lời: ngưỡng 0,96 khiến chỉ khoảng 40% ảnh được trả lời tới tên robot, chủ dự án thấy khó hiểu. Luật vẫn chạy để ghi `level` vào nhật ký cho B13 và luận văn.
+- Từ 03/12/2026, khi luật kết luận "chưa nhận ra" (`level = none`), trang báo "AI chưa nhận ra robot nào trong ảnh" (có thể không phải robot, ảnh chưa rõ, hoặc robot chưa học), đổi tiêu đề bảng thành "Robot gần giống nhất (độ tin thấp)" và làm nhạt thanh hạng 1. Lý do: ảnh không phải robot (ví dụ tranh hoạt hình người) vẫn được mô hình chia điểm cho các robot, có ảnh tới 69% cho một lớp, nên bảng xếp hạng một mình trông như đã nhận ra. Luật chạy ngay ở trình duyệt (`recognize`, cùng ngưỡng), không đổi API. Mô hình không có lớp "không phải robot" nên chưa tách được "không phải robot" với "robot chưa học"; tách được thì cần outlier exposure (E7, mục 12).
 
 ## 7. Kiến trúc và luồng
 

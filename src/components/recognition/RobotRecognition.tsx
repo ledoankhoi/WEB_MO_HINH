@@ -14,8 +14,8 @@ import type { ModelInput } from "@/lib/recognition-import";
 import { getClassifier, isClassifierCached, prepareFromCanvas, preparedToDataUrl, type ClassifierModel } from "./classifier";
 
 // B11: khách gửi ảnh robot; trình duyệt chạy mô hình phân loại (ảnh không rời máy), gửi xác suất lên /api/nhan-dien để lấy bảng xếp hạng
-// 5 robot và sản phẩm đang bán của chúng. Trang tạm thời chỉ hiện bảng xếp hạng (chủ dự án quyết định ngày 15/11/2026, khi mới xong một
-// phần đề tài); luật trả lời theo cấp (src/lib/recognition.ts) vẫn chạy ở máy chủ để ghi nhật ký.
+// 5 robot và sản phẩm đang bán của chúng. Trang hiện bảng xếp hạng (quyết định 15/11/2026); từ 03/12/2026 khi luật theo cấp
+// (src/lib/recognition.ts) kết luận "chưa nhận ra" thì báo rõ và làm nhạt bảng, để ảnh không phải robot không trông như đã nhận ra.
 
 export type RecognitionModelProps = {
   id: string;
@@ -77,10 +77,16 @@ function Progress({ stage, mb }: { stage: Stage; mb: number }) {
   );
 }
 
-function Ranking({ response, classes }: { response: RecognitionResponse; classes: number }) {
+function Ranking({ response, classes, recognized }: { response: RecognitionResponse; classes: number; recognized: boolean }) {
   return (
     <div className="space-y-4 rounded-2xl border border-line bg-surface p-5">
-      <h2 className="text-lg font-bold">Kết quả nhận dạng</h2>
+      <h2 className="text-lg font-bold">{recognized ? "Kết quả nhận dạng" : "Robot gần giống nhất (độ tin thấp)"}</h2>
+      {!recognized && (
+        <Notice>
+          <span className="font-semibold">AI chưa nhận ra robot nào trong ảnh.</span> Có thể ảnh không phải robot, ảnh chưa rõ, hoặc là robot hệ thống chưa học. Các
+          robot bên dưới chỉ là gần giống nhất, đừng coi là kết quả.
+        </Notice>
+      )}
       <ol className="space-y-3">
         {response.ranking.map((row, index) => (
           <li key={row.slug} className="space-y-1.5">
@@ -94,7 +100,7 @@ function Ranking({ response, classes }: { response: RecognitionResponse; classes
               <span className={`shrink-0 tabular-nums ${index === 0 ? "font-bold" : "text-muted"}`}>{percent(row.p)}</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-raised" aria-hidden>
-              <div className={`h-full rounded-full ${index === 0 ? "bg-brand" : "bg-brand/35"}`} style={{ width: `${Math.max(0.5, row.p * 100)}%` }} />
+              <div className={`h-full rounded-full ${index === 0 && recognized ? "bg-brand" : "bg-brand/35"}`} style={{ width: `${Math.max(0.5, row.p * 100)}%` }} />
             </div>
           </li>
         ))}
@@ -139,12 +145,14 @@ function Explain({ trace }: { trace: Trace }) {
 }
 
 function Results({ response, trace, classes }: { response: RecognitionResponse; trace: Trace; classes: number }) {
+  // Luật theo cấp (ngưỡng của mô hình, chọn ở B8) chạy ngay ở trình duyệt, cùng hàm máy chủ dùng để ghi nhật ký.
+  const recognized = trace.local.level !== "none";
   return (
     <div className="space-y-4">
-      <Ranking response={response} classes={classes} />
+      <Ranking response={response} classes={classes} recognized={recognized} />
       {response.products.length > 0 && (
         <div className="space-y-3">
-          <h2 className="font-semibold">Cửa hàng có bán</h2>
+          <h2 className="font-semibold">{recognized ? "Cửa hàng có bán" : "Robot gần giống mà cửa hàng có bán"}</h2>
           <ProductGrid products={response.products} columns={3} />
         </div>
       )}
